@@ -13,7 +13,8 @@
 AS = m32r-elf-as
 OBJCOPY = m32r-elf-objcopy
 
-SOURCES = erase32170.S write32170.S erase_redirect32170.S write_redirect32170.S
+SOURCES = erase32170.S write32170.S erase_redirect32170.S write_redirect32170.S \
+	erase_combined32170.S write_top32170.S
 BINS = $(SOURCES:.S=.bin)
 
 .PHONY: all compile check clean
@@ -35,7 +36,8 @@ compile: $(BINS) check
 # Docker image this runs in has no Python interpreter.
 check: $(BINS)
 	@ok=1; \
-	for pair in "erase32170.bin:4486" "write32170.bin:4c41" "erase_redirect32170.bin:5079" "write_redirect32170.bin:4eae"; do \
+	for pair in "erase32170.bin:4486" "write32170.bin:4c41" "erase_redirect32170.bin:5079" "write_redirect32170.bin:4eae" \
+		"erase_combined32170.bin:4486" "write_top32170.bin:4c41"; do \
 		f=$${pair%%:*}; expected=$${pair##*:}; \
 		actual=$$(od -An -v -tu1 "$$f" | awk '{for(i=1;i<=NF;i++) s+=$$i} END{printf "%04x", s%65536}'); \
 		if [ "$$actual" != "$$expected" ]; then \
@@ -43,6 +45,14 @@ check: $(BINS)
 			ok=0; \
 		else \
 			echo "$$f checksum $$actual OK"; \
+		fi; \
+	done; \
+	for f in $(BINS); do \
+		case $$f in erase*) expected=160;; *) expected=176;; esac; \
+		actual=$$(($$(wc -c < "$$f"))); \
+		if [ "$$actual" -ne "$$expected" ]; then \
+			echo "ERROR: $$f is $$actual bytes, its RAM slot needs exactly $$expected"; \
+			ok=0; \
 		fi; \
 	done; \
 	[ $$ok -eq 1 ]
